@@ -1,4 +1,6 @@
-use std::{cmp::Reverse, collections::HashMap};
+use std::cmp::Reverse;
+
+use advent_of_code::Counter;
 
 advent_of_code::solution!(1);
 
@@ -7,13 +9,7 @@ fn parse(input: &str) -> Vec<u64> {
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
-    let nums = parse(input);
-    let mut counter = HashMap::new();
-
-    for num in nums {
-        let entry = counter.entry(num).or_insert(0);
-        *entry += 1;
-    }
+    let counter = parse(input).counter();
 
     let mut counts = counter.into_iter().collect::<Vec<_>>();
     counts.sort_by_key(|(_, v)| Reverse(*v));
@@ -22,13 +18,7 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let nums = parse(input);
-    let mut counter = HashMap::new();
-
-    for num in nums {
-        let entry = counter.entry(num).or_insert(0);
-        *entry += 1;
-    }
+    let counter = parse(input).counter();
 
     let mut counts = counter.into_iter().collect::<Vec<_>>();
     counts.sort_by_key(|(_, v)| *v);
