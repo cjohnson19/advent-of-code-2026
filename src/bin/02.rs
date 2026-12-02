@@ -2,7 +2,7 @@ use advent_of_code::Counter;
 
 advent_of_code::solution!(2);
 
-#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 enum Waypoint {
     Red,
     Orange,
@@ -27,17 +27,12 @@ impl From<char> for Waypoint {
 }
 
 impl Waypoint {
-    fn index(&self) -> usize {
-        *self as usize
-    }
+    const CYCLE_LENGTH: u64 = 6;
 
-    fn distance_to(self, next: Self) -> usize {
-        if next > self {
-            next.index() - self.index()
-        } else if next == self {
-            6
-        } else {
-            6 - (self.index() - next.index())
+    fn distance_to(self, next: Self) -> u64 {
+        match (next as u64 + Self::CYCLE_LENGTH - self as u64) % Self::CYCLE_LENGTH {
+            0 => Self::CYCLE_LENGTH,
+            d => d,
         }
     }
 }
@@ -50,11 +45,11 @@ pub fn part_one(input: &str) -> Option<u64> {
     let (_, dist) = parse(input).fold((Waypoint::Red, 0), |(curr, d), next| {
         (next, d + curr.distance_to(next))
     });
-    Some(dist as u64)
+    Some(dist)
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let counts = parse(input).counter();
+    let counts = parse(input).counter::<u64>();
     let (_, dist) = [
         Waypoint::Red,
         Waypoint::Violet,
@@ -66,12 +61,15 @@ pub fn part_two(input: &str) -> Option<u64> {
     .into_iter()
     .fold((Waypoint::Red, 0), |(pos, dist), color| {
         match counts.get(&color) {
-            Some(n) => (color, dist + pos.distance_to(color) + ((n - 1) * 6)),
+            Some(n) => (
+                color,
+                dist + pos.distance_to(color) + ((n - 1) * Waypoint::CYCLE_LENGTH),
+            ),
             None => (pos, dist),
         }
     });
 
-    Some(dist as u64)
+    Some(dist)
 }
 
 #[cfg(test)]

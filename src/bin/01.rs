@@ -9,7 +9,7 @@ fn parse(input: &str) -> impl Iterator<Item = u64> {
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
-    let counter = parse(input).counter();
+    let counter = parse(input).counter::<u64>();
 
     let mut counts = counter.into_iter().collect::<Vec<_>>();
     counts.sort_by_key(|(_, v)| Reverse(*v));
@@ -18,7 +18,7 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let counter = parse(input).counter();
+    let counter = parse(input).counter::<u64>();
 
     let mut counts = counter.into_iter().collect::<Vec<_>>();
     counts.sort_by_key(|(_, v)| *v);

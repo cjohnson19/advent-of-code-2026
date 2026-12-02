@@ -1,4 +1,4 @@
-use std::{collections::HashMap, hash::Hash};
+use std::{collections::HashMap, hash::Hash, ops::AddAssign};
 
 pub mod template;
 
@@ -16,7 +16,9 @@ pub mod template;
 /// assert_eq!(c.get(&300), None);
 /// ```
 pub trait Counter: IntoIterator {
-    fn counter(self) -> HashMap<Self::Item, usize>;
+    fn counter<N>(self) -> HashMap<Self::Item, N>
+    where
+        N: Default + AddAssign + From<u8>;
 }
 
 impl<I> Counter for I
@@ -24,9 +26,12 @@ where
     I: IntoIterator,
     I::Item: Eq + Hash,
 {
-    fn counter(self) -> HashMap<Self::Item, usize> {
+    fn counter<N>(self) -> HashMap<Self::Item, N>
+    where
+        N: Default + AddAssign + From<u8>,
+    {
         self.into_iter().fold(HashMap::new(), |mut counts, item| {
-            *counts.entry(item).or_insert(0) += 1;
+            *counts.entry(item).or_default() += N::from(1);
             counts
         })
     }
