@@ -1,8 +1,8 @@
-use std::{fmt::format, ops::Sub, str::FromStr};
+use advent_of_code::Counter;
 
 advent_of_code::solution!(2);
 
-#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord)]
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 enum Waypoint {
     Red,
     Orange,
@@ -26,14 +26,6 @@ impl From<char> for Waypoint {
     }
 }
 
-impl Sub for Waypoint {
-    type Output = usize;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        self.index() - rhs.index()
-    }
-}
-
 impl Waypoint {
     fn index(&self) -> usize {
         *self as usize
@@ -41,11 +33,11 @@ impl Waypoint {
 
     fn distance_to(self, next: Self) -> usize {
         if next > self {
-            next - self
+            next.index() - self.index()
         } else if next == self {
             6
         } else {
-            6 - (self - next)
+            6 - (self.index() - next.index())
         }
     }
 }
@@ -55,33 +47,31 @@ fn parse(input: &str) -> impl Iterator<Item = Waypoint> {
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
-    Some(
-        parse(input)
-            .fold((Waypoint::Red, 0), |(curr, d), next| {
-                (next, d + curr.distance_to(next))
-            })
-            .1 as u64,
-    )
+    let (_, dist) = parse(input).fold((Waypoint::Red, 0), |(curr, d), next| {
+        (next, d + curr.distance_to(next))
+    });
+    Some(dist as u64)
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let mut v: Vec<_> = parse(input).collect();
-    v.sort_by_key(|w| match w {
-        Waypoint::Red => 0,
-        Waypoint::Orange => 5,
-        Waypoint::Yellow => 4,
-        Waypoint::Green => 3,
-        Waypoint::Blue => 2,
-        Waypoint::Violet => 1,
+    let counts = parse(input).counter();
+    let (_, dist) = [
+        Waypoint::Red,
+        Waypoint::Violet,
+        Waypoint::Blue,
+        Waypoint::Green,
+        Waypoint::Yellow,
+        Waypoint::Orange,
+    ]
+    .into_iter()
+    .fold((Waypoint::Red, 0), |(pos, dist), color| {
+        match counts.get(&color) {
+            Some(n) => (color, dist + pos.distance_to(color) + ((n - 1) * 6)),
+            None => (pos, dist),
+        }
     });
 
-    Some(
-        v.into_iter()
-            .fold((Waypoint::Red, 0), |(curr, d), next| {
-                (next, d + curr.distance_to(next))
-            })
-            .1 as u64,
-    )
+    Some(dist as u64)
 }
 
 #[cfg(test)]
@@ -92,6 +82,12 @@ mod tests {
     fn test_part_one_simple() {
         let res = part_one("roygbv");
         assert_eq!(res, Some(11));
+    }
+
+    #[test]
+    fn test_part_two_simple() {
+        let res = part_two("vrvbvg");
+        assert_eq!(res, Some(33));
     }
 
     #[test]
