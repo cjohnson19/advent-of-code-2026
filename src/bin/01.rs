@@ -4,8 +4,8 @@ use advent_of_code::Counter;
 
 advent_of_code::solution!(1);
 
-fn parse(input: &str) -> Vec<u64> {
-    input.lines().map(|l| l.parse().unwrap()).collect()
+fn parse(input: &str) -> impl Iterator<Item = u64> {
+    input.lines().map(|l| l.parse().unwrap())
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
