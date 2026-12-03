@@ -36,3 +36,5 @@ where
         })
     }
 }
+
+pub type Coord = (usize, usize);
