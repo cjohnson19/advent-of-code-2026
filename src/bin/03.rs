@@ -1,50 +1,15 @@
 use std::collections::{HashMap, HashSet};
 
-use advent_of_code::Coord;
+use advent_of_code::{Coord, positions_of};
 
 advent_of_code::solution!(3);
-
-#[derive(Debug, PartialEq, Eq)]
-enum Square {
-    Empty,
-    Tree,
-}
-
-impl std::fmt::Display for Square {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Square::Empty => write!(f, "."),
-            Square::Tree => write!(f, "#"),
-        }
-    }
-}
-
-impl From<char> for Square {
-    fn from(value: char) -> Self {
-        match value {
-            '#' => Square::Tree,
-            '.' => Square::Empty,
-            c => unreachable!("Invalid puzzle input, found {c}"),
-        }
-    }
-}
-
-fn parse(input: &str) -> impl Iterator<Item = impl Iterator<Item = Square>> {
-    input.lines().map(|line| line.chars().map(Square::from))
-}
 
 pub fn part_one(input: &str) -> Option<u64> {
     // Stores squares by row
     let mut tree_map: HashMap<usize, Vec<usize>> = HashMap::new();
-    let tree_positions: HashSet<Coord> = parse(input)
-        .enumerate()
-        .flat_map(|(y, it)| {
-            it.enumerate()
-                .filter_map(move |(x, square)| square.eq(&Square::Tree).then_some((x, y)))
-        })
-        .collect();
+    let tree_positions: HashSet<Coord> = positions_of(input, '#').collect();
 
-    for (x, y) in tree_positions.iter() {
+    for Coord { x, y } in tree_positions.iter() {
         tree_map.entry(*y).or_default().push(*x);
     }
 
@@ -57,8 +22,8 @@ pub fn part_one(input: &str) -> Option<u64> {
                 let dist = x2.abs_diff(x1);
                 // See if there is an entry dist away from x1 and x2
                 // We always look downwards to not double count
-                if tree_positions.contains(&(x1, y + dist))
-                    && tree_positions.contains(&(x2, y + dist))
+                if tree_positions.contains(&Coord { x: x1, y: y + dist })
+                    && tree_positions.contains(&Coord { x: x2, y: y + dist })
                 {
                     square_count += 1;
                 }
@@ -70,18 +35,11 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let tree_positions: HashSet<(i32, i32)> = parse(input)
-        .enumerate()
-        .flat_map(|(y, it)| {
-            it.enumerate().filter_map(move |(x, square)| {
-                square.eq(&Square::Tree).then_some((x as i32, y as i32))
-            })
-        })
-        .collect();
+    let tree_positions: HashSet<Coord<i32>> = positions_of(input, '#').collect();
 
     let mut square_count = 0;
-    for (x1, y1) in tree_positions.iter() {
-        for (x2, y2) in tree_positions.iter() {
+    for Coord { x: x1, y: y1 } in tree_positions.iter() {
+        for Coord { x: x2, y: y2 } in tree_positions.iter() {
             // I want to find the line from top point corner to the next highest
             // other point to the right. Think of it as a the top right line.
             if y2 < y1 || x2 <= x1 {
@@ -92,9 +50,13 @@ pub fn part_two(input: &str) -> Option<u64> {
             if y_distance == 0 && x_distance == 0 {
                 continue;
             }
-            if tree_positions.contains(&(x1 - y_distance, y1 + x_distance))
-                && tree_positions.contains(&(x2 - y_distance, y2 + x_distance))
-            {
+            if tree_positions.contains(&Coord {
+                x: x1 - y_distance,
+                y: y1 + x_distance,
+            }) && tree_positions.contains(&Coord {
+                x: x2 - y_distance,
+                y: y2 + x_distance,
+            }) {
                 square_count += 1;
             }
         }
