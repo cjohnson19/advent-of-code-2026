@@ -18,6 +18,7 @@ test_lib = []
 
 # Template dependencies
 chrono = { version = "0.4.38", optional = true }
+chumsky = "0.14.2"
 dhat = { version = "0.3.3", optional = true }
 itertools = "0.15.0"
 pico-args = "0.5.0"

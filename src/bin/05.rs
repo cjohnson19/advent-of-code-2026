@@ -1,64 +1,48 @@
-use std::{collections::HashSet, str::FromStr};
+use std::collections::HashSet;
 
+use chumsky::{
+    IterParser, Parser,
+    primitive::{choice, just},
+    text,
+};
 use itertools::{Itertools, repeat_n};
 
 advent_of_code::solution!(5);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Instruction {
+enum Instruction<'a> {
     Append(u64),
     Mul(u64),
     Div(u64),
-    Replace(String, String),
+    Replace(&'a str, &'a str),
     Octal,
     Bksp,
 }
 
-impl FromStr for Instruction {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let inside = s
-            .strip_prefix("[")
-            .ok_or("No [")?
-            .strip_suffix("]")
-            .ok_or("No ]")?;
-        if let Ok(n) = inside.parse() {
-            return Ok(Self::Append(n));
-        }
-        match inside {
-            "bksp" => {
-                return Ok(Self::Bksp);
-            }
-            "oct" => {
-                return Ok(Self::Octal);
-            }
-            _ => (),
-        }
-        if let Some((a, b)) = inside.split_once("->") {
-            return Ok(Self::Replace(a.to_string(), b.to_string()));
-        }
-        let (op, num) = inside.split_at(1);
-        let num = num.parse().map_err(|_| "Not number")?;
-        match op {
-            "*" => Ok(Self::Mul(num)),
-            "/" => Ok(Self::Div(num)),
-            _ => Err(format!("Could not find a match for {}", s)),
-        }
-    }
+fn parser<'src>() -> impl Parser<'src, &'src str, Vec<Instruction<'src>>> {
+    let digits = text::int(10);
+    let number = digits.from_str::<u64>().unwrapped();
+    choice((
+        just("bksp").to(Instruction::Bksp),
+        just("oct").to(Instruction::Octal),
+        just('/').ignore_then(number).map(Instruction::Div),
+        just('*').ignore_then(number).map(Instruction::Mul),
+        digits
+            .then_ignore(just("->"))
+            .then(digits)
+            .map(|(a, b)| Instruction::Replace(a, b)),
+        number.map(Instruction::Append),
+    ))
+    .delimited_by(just('['), just(']'))
+    .padded()
+    .repeated()
+    .collect()
 }
 
-fn parse_instructions(input: &str) -> Result<Vec<Instruction>, String> {
-    input
-        .split_whitespace()
-        .map(Instruction::from_str)
-        .collect::<Result<_, _>>()
-}
-
-impl Instruction {
+impl Instruction<'_> {
     fn eval(&self, number: u64) -> u64 {
         match self {
-            Instruction::Append(x) => number * 10 + x,
+            Instruction::Append(x) => format!("{number}{x}").parse().unwrap(),
             Instruction::Mul(x) => number * x,
             Instruction::Div(x) => number / x,
             Instruction::Replace(x, y) => number.to_string().replace(x, y).parse::<u64>().unwrap(),
@@ -74,16 +58,16 @@ impl Instruction {
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
-    let instructions = parse_instructions(input).unwrap();
-    let mut unique_results = HashSet::new();
-    for instruction_count in 0..=3 {
-        let v = repeat_n(instructions.iter(), instruction_count)
-            .multi_cartesian_product()
-            .map(|v| v.iter().fold(0, |v, instr| instr.eval(v)));
-        unique_results.extend(v);
-    }
+    let instructions = parser().parse(input).unwrap();
+    let res = (0..=3)
+        .flat_map(|press_count| {
+            repeat_n(instructions.iter(), press_count).multi_cartesian_product()
+        })
+        .map(|v| v.into_iter().fold(0, |v, instr| instr.eval(v)))
+        .unique()
+        .sum();
 
-    Some(unique_results.iter().sum())
+    Some(res)
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
@@ -93,7 +77,7 @@ pub fn part_two(input: &str) -> Option<u64> {
     // So we start at [0] and go through the instructions, if we haven't seen
     // that number before we add it to a list of new starting positions that we
     // have to check.
-    let instructions = parse_instructions(input).unwrap();
+    let instructions = parser().parse(input).unwrap();
     let mut seen_numbers = HashSet::new();
     let mut starting_positions = vec![0];
     seen_numbers.insert(0);
