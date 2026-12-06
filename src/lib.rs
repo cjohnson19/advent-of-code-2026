@@ -1,3 +1,4 @@
+use core::fmt;
 use std::{collections::HashMap, hash::Hash, ops::AddAssign};
 
 pub mod template;
@@ -41,6 +42,15 @@ where
 pub struct Coord<T = usize> {
     pub x: T,
     pub y: T,
+}
+
+impl<T> fmt::Display for Coord<T>
+where
+    T: fmt::Display,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "({}, {})", self.x, self.y,)
+    }
 }
 
 pub fn positions_of<T>(input: &str, target: char) -> impl Iterator<Item = Coord<T>>
