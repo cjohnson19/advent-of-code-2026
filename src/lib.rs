@@ -44,6 +44,31 @@ pub struct Coord<T = usize> {
     pub y: T,
 }
 
+impl<T> From<(T, T)> for Coord<T> {
+    fn from(value: (T, T)) -> Self {
+        Coord {
+            x: value.0,
+            y: value.1,
+        }
+    }
+}
+
+impl<T> Coord<T>
+where
+    T: TryInto<i64> + Copy,
+    T::Error: std::fmt::Debug,
+{
+    pub fn manhattan_distance(&self, other: &Self) -> u64 {
+        let Coord { x, y } = self;
+        let Coord { x: ox, y: oy } = other;
+        let xd =
+            (TryInto::<i64>::try_into(*x).unwrap() - TryInto::<i64>::try_into(*ox).unwrap()).abs();
+        let yd =
+            (TryInto::<i64>::try_into(*y).unwrap() - TryInto::<i64>::try_into(*oy).unwrap()).abs();
+        (xd + yd) as u64
+    }
+}
+
 impl<T> fmt::Display for Coord<T>
 where
     T: fmt::Display,

@@ -4,17 +4,11 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
 };
 
-use advent_of_code::Coord;
+use advent_of_code::{Coord, ortho_neighbors};
 use chumsky::{IterParser, Parser, primitive::just, text};
 use itertools::Itertools;
-use z3::{Solver, ast::Int};
 
 advent_of_code::solution!(6);
-
-fn abs(x: &Int) -> Int {
-    let zero = Int::from_i64(0);
-    x.ge(&zero).ite(x, &x.unary_minus())
-}
 
 fn parser<'src>() -> impl Parser<'src, &'src str, HashMap<u64, HashSet<u64>>> {
     let digits = text::int(10);
@@ -117,27 +111,49 @@ pub fn part_one(input: &str) -> Option<u64> {
         .copied()
 }
 
-fn unique_position(
-    node: u64,
-    known: &HashMap<u64, (u64, u64)>,
+fn compatible_position(
     graph: &Graph<u64>,
-) -> Option<(u64, u64)> {
-    let solver = Solver::new();
-    let x = Int::fresh_const("x");
-    let y = Int::fresh_const("y");
-    solver.assert(x.ge(0));
-    solver.assert(y.ge(0));
+    node: u64,
+    possible_position: &Coord<u64>,
+    known_positions: &HashMap<u64, Coord<u64>>,
+) -> bool {
+    known_positions.iter().all(|(known_id, known_coord)| {
+        graph.distance(*known_id, node).unwrap()
+            == possible_position.manhattan_distance(known_coord)
+    })
+}
 
-    for (id, &(kx, ky)) in known {
-        let d = graph.distance(node, *id).unwrap() as u64;
-        let (kx, ky) = (Int::from_u64(kx), Int::from_u64(ky));
-        solver.assert((abs(&(&x - &kx)) + abs(&(&y - &ky))).eq(d));
-    }
-
-    let sols: Vec<_> = solver.solutions((x, y), true).take(2).collect();
-    match sols.as_slice() {
-        [(sx, sy)] => Some((sx.as_u64()?, sy.as_u64()?)),
-        _ => None,
+fn part_two_helper(
+    g: Graph<u64>,
+    goal_node: u64,
+    mut known_positions: HashMap<u64, Coord<u64>>,
+) -> Option<Coord<u64>> {
+    loop {
+        if let Some(&coord) = known_positions.get(&goal_node) {
+            return Some(coord);
+        }
+        let mut new_discoveries = vec![];
+        for (known_node, pos) in known_positions.iter() {
+            // We want to see if there is a unique position that we can assign
+            // this node. So, we will just try out positions and see if
+            for neighbor in g
+                .neighbors(known_node)
+                .filter(|node| !known_positions.contains_key(node))
+            {
+                if let Ok(pos) = ortho_neighbors(*pos, i64::MAX as u64, i64::MAX as u64)
+                    .filter(|possible_position| {
+                        compatible_position(&g, neighbor, possible_position, &known_positions)
+                    })
+                    .exactly_one()
+                {
+                    new_discoveries.push((neighbor, pos));
+                }
+            }
+        }
+        if new_discoveries.is_empty() {
+            return None;
+        }
+        known_positions.extend(new_discoveries);
     }
 }
 
@@ -145,31 +161,13 @@ pub fn part_two(input: &str) -> Option<Coord<u64>> {
     let graph = Graph::new(parser().parse(input).unwrap());
 
     let goal_id = 2026;
-    let solver = Solver::new();
-    let mut known: HashMap<u64, (u64, u64)> =
-        HashMap::from([(1, (47, 30)), (2, (29, 59)), (3, (56, 35))]);
-    let goal_x = Int::fresh_const("gx");
-    let goal_y = Int::fresh_const("gy");
-    solver.assert(goal_x.gt(0));
-    solver.assert(goal_y.gt(0));
+    let known: HashMap<u64, Coord<u64>> = HashMap::from([
+        (1, Coord { x: 47, y: 30 }),
+        (2, Coord { x: 29, y: 59 }),
+        (3, Coord { x: 56, y: 35 }),
+    ]);
 
-    loop {
-        if let Some(&(x, y)) = known.get(&goal_id) {
-            return Some(Coord { x, y });
-        }
-
-        let newly: Vec<(u64, (u64, u64))> = graph
-            .graph
-            .keys()
-            .filter(|id| !known.contains_key(*id))
-            .filter_map(|id| unique_position(*id, &known, &graph).map(|p| (*id, p)))
-            .collect();
-
-        if newly.is_empty() {
-            return None;
-        }
-        known.extend(newly);
-    }
+    part_two_helper(graph, goal_id, known)
 }
 
 #[cfg(test)]
@@ -196,7 +194,14 @@ mod tests {
     #[test]
     #[ignore = "Part two has test data that differs from real input"]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
+        let s = advent_of_code::template::read_file("examples", DAY);
+        let graph = Graph::new(parser().parse(&s).unwrap());
+        let known_positions: HashMap<u64, Coord<u64>> = HashMap::from([
+            (1, Coord { x: 11, y: 20 }),
+            (2, Coord { x: 10, y: 22 }),
+            (3, Coord { x: 12, y: 20 }),
+        ]);
+        let result = part_two_helper(graph, 7, known_positions);
         assert_eq!(result, Some(Coord { x: 12, y: 22 }));
     }
 }
