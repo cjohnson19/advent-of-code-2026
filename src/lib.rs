@@ -55,8 +55,8 @@ impl<T> From<(T, T)> for Coord<T> {
 
 impl<T> Coord<T>
 where
-    T: TryInto<i64> + Copy,
-    T::Error: std::fmt::Debug,
+    T: TryFrom<i64> + TryInto<i64> + Copy,
+    <T as TryInto<i64>>::Error: std::fmt::Debug,
 {
     pub fn manhattan_distance(&self, other: &Self) -> u64 {
         let Coord { x, y } = self;
@@ -66,6 +66,58 @@ where
         let yd =
             (TryInto::<i64>::try_into(*y).unwrap() - TryInto::<i64>::try_into(*oy).unwrap()).abs();
         (xd + yd) as u64
+    }
+
+    pub fn translated(&self, x_offset: i64, y_offset: i64) -> Option<Self> {
+        let x_new = TryInto::<i64>::try_into(self.x).ok()? + x_offset;
+        let y_new = TryInto::<i64>::try_into(self.y).ok()? + y_offset;
+
+        Some(Self {
+            x: x_new.try_into().ok()?,
+            y: y_new.try_into().ok()?,
+        })
+    }
+
+    pub fn mid_point(&self, other: &Self) -> Option<Self> {
+        let x_new =
+            (TryInto::<i64>::try_into(self.x).ok()? + TryInto::<i64>::try_into(other.x).ok()?) / 2;
+        let y_new =
+            (TryInto::<i64>::try_into(self.y).ok()? + TryInto::<i64>::try_into(other.y).ok()?) / 2;
+        Some(Self {
+            x: x_new.try_into().ok()?,
+            y: y_new.try_into().ok()?,
+        })
+    }
+
+    /// Translation needed to get from this point to `other`
+    ///
+    /// ```
+    /// # use advent_of_code::Coord;
+    ///
+    /// let a = Coord::from((0, 0));
+    /// let b = Coord::from((1, 1));
+    /// assert_eq!(a.offset(&b), Some((1, 1)));
+    /// assert_eq!(b.offset(&a), Some((-1, -1)));
+    /// ```
+    pub fn offset(&self, other: &Self) -> Option<(i64, i64)> {
+        let x_diff =
+            TryInto::<i64>::try_into(other.x).ok()? - TryInto::<i64>::try_into(self.x).ok()?;
+        let y_diff =
+            TryInto::<i64>::try_into(other.y).ok()? - TryInto::<i64>::try_into(self.y).ok()?;
+        Some((x_diff, y_diff))
+    }
+}
+
+impl<T> Coord<T>
+where
+    T: Copy,
+{
+    pub fn x(&self) -> T {
+        self.x
+    }
+
+    pub fn y(&self) -> T {
+        self.y
     }
 }
 
