@@ -1,5 +1,4 @@
-#![allow(unused)]
-use advent_of_code::{Coord, Direction, Grid, grid_map, neighbors, ortho_neighbors};
+use advent_of_code::{Coord, Direction, Grid, grid_map, ortho_neighbors};
 use itertools::Itertools;
 
 advent_of_code::solution!(9);
@@ -239,7 +238,7 @@ fn print_time(grid: Grid<Tile>) -> u64 {
         .sum::<u64>()
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
+pub fn part_two(_input: &str) -> Option<u64> {
     None
 }
 

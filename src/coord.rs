@@ -284,7 +284,7 @@ where
     T: TryFrom<char>,
 {
     let height = input.len();
-    let width = input.get(0).map_or_default(|v| v.len());
+    let width = input.first().map_or_default(|v| v.len());
     let m: HashMap<Coord<i64>, T> = input
         .iter()
         .enumerate()

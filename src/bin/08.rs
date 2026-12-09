@@ -46,10 +46,9 @@ fn find_position_char(word: &str, pos: usize) -> char {
 }
 
 // Naive solution for part one, should be enough
-fn step_password(pass: &mut Vec<char>, step: usize) -> () {
+fn step_password(pass: &mut Vec<char>, step: usize) {
     let mut s = pass
-        .as_slice()
-        .into_iter()
+        .iter()
         .skip(step)
         .take(step + 1)
         .rev()
