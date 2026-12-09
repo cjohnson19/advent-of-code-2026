@@ -1,7 +1,7 @@
 use std::{collections::HashMap, hash::Hash, ops::AddAssign};
 
 mod coord;
-pub use coord::{Coord, all_neighbors, ortho_neighbors, positions_of};
+pub use coord::*;
 pub mod template;
 
 /// Returns a hashmap of the items along with the number of times it occurs in

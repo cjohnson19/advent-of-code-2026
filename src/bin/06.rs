@@ -141,6 +141,7 @@ fn part_two_helper(
                 .filter(|node| !known_positions.contains_key(node))
             {
                 if let Ok(pos) = ortho_neighbors(*pos, i64::MAX as u64, i64::MAX as u64)
+                    .map(|(possible_position, _)| possible_position)
                     .filter(|possible_position| {
                         compatible_position(&g, neighbor, possible_position, &known_positions)
                     })

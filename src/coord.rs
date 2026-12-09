@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Coord<T = usize> {
     pub x: T,
@@ -105,19 +107,79 @@ where
     })
 }
 
-const ORTHOGONAL_NEIGHBORS: [(i64, i64); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
-const ALL_NEIGHBORS: [(i64, i64); 8] = [
-    (-1, 1),
-    (0, -1),
-    (1, -1),
-    (-1, 0),
-    (1, 0),
-    (-1, -1),
-    (0, 1),
-    (1, 1),
+/// A step on the grid, where `y` grows downward so `Up` is `(0, -1)`
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+    UpLeft,
+    UpRight,
+    DownLeft,
+    DownRight,
+}
+
+impl Direction {
+    pub fn offset(&self) -> (i64, i64) {
+        match self {
+            Direction::Up => (0, -1),
+            Direction::Down => (0, 1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+            Direction::UpLeft => (-1, -1),
+            Direction::UpRight => (1, -1),
+            Direction::DownLeft => (-1, 1),
+            Direction::DownRight => (1, 1),
+        }
+    }
+
+    pub fn opposite(&self) -> Self {
+        match self {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+            Direction::UpLeft => Direction::DownRight,
+            Direction::UpRight => Direction::DownLeft,
+            Direction::DownLeft => Direction::UpRight,
+            Direction::DownRight => Direction::UpLeft,
+        }
+    }
+}
+
+const ORTHOGONAL_DIRECTIONS: [Direction; 4] = [
+    Direction::Right,
+    Direction::Left,
+    Direction::Down,
+    Direction::Up,
+];
+const ALL_DIRECTIONS: [Direction; 8] = [
+    Direction::DownLeft,
+    Direction::Up,
+    Direction::UpRight,
+    Direction::Left,
+    Direction::Right,
+    Direction::UpLeft,
+    Direction::Down,
+    Direction::DownRight,
 ];
 
-fn neighbors<T>(
+fn neighbor<T>(position: Coord<T>, width: T, height: T, (dx, dy): (i64, i64)) -> Option<Coord<T>>
+where
+    T: Copy + TryFrom<i64> + TryInto<i64>,
+{
+    let nx = position.x.try_into().ok()? + dx;
+    let ny = position.y.try_into().ok()? + dy;
+    let in_bounds =
+        (0..width.try_into().ok()?).contains(&nx) && (0..height.try_into().ok()?).contains(&ny);
+    in_bounds.then_some(Coord {
+        x: T::try_from(nx).ok()?,
+        y: T::try_from(ny).ok()?,
+    })
+}
+
+pub fn neighbors<T>(
     position: Coord<T>,
     width: T,
     height: T,
@@ -126,28 +188,124 @@ fn neighbors<T>(
 where
     T: Copy + TryFrom<i64> + TryInto<i64>,
 {
-    dirs.iter().filter_map(move |&(dx, dy)| {
-        let nx = position.x.try_into().ok()? + dx;
-        let ny = position.y.try_into().ok()? + dy;
-        let in_bounds =
-            (0..width.try_into().ok()?).contains(&nx) && (0..height.try_into().ok()?).contains(&ny);
-        in_bounds.then_some(Coord {
-            x: T::try_from(nx).ok()?,
-            y: T::try_from(ny).ok()?,
-        })
+    dirs.iter()
+        .filter_map(move |&offset| neighbor(position, width, height, offset))
+}
+
+fn directed_neighbors<T>(
+    position: Coord<T>,
+    width: T,
+    height: T,
+    directions: &'static [Direction],
+) -> impl Iterator<Item = (Coord<T>, Direction)>
+where
+    T: Copy + TryFrom<i64> + TryInto<i64>,
+{
+    directions.iter().filter_map(move |&direction| {
+        neighbor(position, width, height, direction.offset()).map(|coord| (coord, direction))
     })
 }
 
-pub fn all_neighbors<T>(position: Coord<T>, width: T, height: T) -> impl Iterator<Item = Coord<T>>
+pub fn all_neighbors<T>(
+    position: Coord<T>,
+    width: T,
+    height: T,
+) -> impl Iterator<Item = (Coord<T>, Direction)>
 where
     T: Copy + TryFrom<i64> + TryInto<i64>,
 {
-    neighbors(position, width, height, &ALL_NEIGHBORS)
+    directed_neighbors(position, width, height, &ALL_DIRECTIONS)
 }
 
-pub fn ortho_neighbors<T>(position: Coord<T>, width: T, height: T) -> impl Iterator<Item = Coord<T>>
+/// In-bounds orthogonal neighbors paired with the direction traveled
+/// from `position` to reach it
+///
+/// ```
+/// # use advent_of_code::{Coord, Direction, ortho_neighbors};
+///
+/// let neighbors: Vec<_> = ortho_neighbors(Coord::from((0, 0)), 2, 2).collect();
+/// assert_eq!(
+///     neighbors,
+///     vec![
+///         (Coord::from((1, 0)), Direction::Right),
+///         (Coord::from((0, 1)), Direction::Down),
+///     ]
+/// );
+/// ```
+pub fn ortho_neighbors<T>(
+    position: Coord<T>,
+    width: T,
+    height: T,
+) -> impl Iterator<Item = (Coord<T>, Direction)>
 where
     T: Copy + TryFrom<i64> + TryInto<i64>,
 {
-    neighbors(position, width, height, &ORTHOGONAL_NEIGHBORS)
+    directed_neighbors(position, width, height, &ORTHOGONAL_DIRECTIONS)
+}
+
+pub struct Rows<I>(pub I);
+
+#[derive(Debug)]
+pub struct Grid<T> {
+    pub contents: HashMap<Coord<i64>, T>,
+    pub width: i64,
+    pub height: i64,
+}
+
+/// Renders one line per row, with a space for any position missing from
+/// `contents`
+///
+/// ```
+/// # use advent_of_code::grid_map;
+///
+/// let grid = grid_map::<char>(vec![vec!['a', 'b'], vec!['c', 'd']]).unwrap();
+/// assert_eq!(grid.to_string(), "ab\ncd");
+/// ```
+impl<T> std::fmt::Display for Grid<T>
+where
+    T: std::fmt::Display,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let rows = (0..self.height).map(|y| {
+            (0..self.width)
+                .map(|x| {
+                    self.contents
+                        .get(&Coord { x, y })
+                        .map_or_else(|| " ".to_string(), T::to_string)
+                })
+                .collect::<String>()
+        });
+        write!(f, "{}", rows.collect::<Vec<_>>().join("\n"))
+    }
+}
+
+pub fn grid_map<T>(input: Vec<Vec<char>>) -> Result<Grid<T>, T::Error>
+where
+    T: TryFrom<char>,
+{
+    let height = input.len();
+    let width = input.get(0).map_or_default(|v| v.len());
+    let m: HashMap<Coord<i64>, T> = input
+        .iter()
+        .enumerate()
+        .flat_map(move |(y, row)| {
+            row.iter().enumerate().map(move |(x, c)| {
+                T::try_from(*c).map(|r| {
+                    (
+                        Coord {
+                            x: x as i64,
+                            y: y as i64,
+                        },
+                        r,
+                    )
+                })
+            })
+        })
+        .collect::<Result<_, _>>()?;
+
+    Ok(Grid {
+        contents: m,
+        height: height as i64,
+        width: width as i64,
+    })
 }
