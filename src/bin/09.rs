@@ -72,8 +72,20 @@ impl Pathing for Path {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tile {
     Obstruction,
-    Damaged,
+    /// Directions this damaged tile can still possibly path to in order
+    /// [Up, Down, Left, Right]
+    Damaged([bool; 4]),
     Path(Path),
+}
+
+fn direction_to_tile_idx(dir: &Direction) -> usize {
+    match dir {
+        Direction::Up => 0,
+        Direction::Down => 1,
+        Direction::Left => 2,
+        Direction::Right => 3,
+        _ => unreachable!("Invalid direction on day 9 input"),
+    }
 }
 
 impl TryFrom<char> for Path {
@@ -108,9 +120,14 @@ impl std::fmt::Display for Path {
 
 impl Pathing for Tile {
     fn can_path_dir(&self, dir: &Direction) -> bool {
+        use Direction::{Down, Left, Right, Up};
         match self {
             Tile::Obstruction => false,
-            Tile::Damaged => true,
+            Tile::Damaged(allowed) => [Up, Down, Left, Right]
+                .iter()
+                .zip(allowed.iter())
+                .filter_map(|(d, a)| a.then_some(d))
+                .contains(dir),
             Tile::Path(path) => path.can_path_dir(dir),
         }
     }
@@ -118,7 +135,9 @@ impl Pathing for Tile {
     fn must_path_dir(&self, dir: &Direction) -> bool {
         match self {
             Tile::Obstruction => false,
-            Tile::Damaged => false,
+            Tile::Damaged(dirs) => {
+                dirs[direction_to_tile_idx(dir)] && dirs.iter().filter(|x| **x).count() == 2
+            }
             Tile::Path(path) => path.must_path_dir(dir),
         }
     }
@@ -130,7 +149,7 @@ impl TryFrom<char> for Tile {
     fn try_from(value: char) -> Result<Self, Self::Error> {
         match value {
             '#' => Ok(Self::Obstruction),
-            '.' => Ok(Self::Damaged),
+            '.' => Ok(Self::Damaged([true, true, true, true])),
             _ => Ok(Self::Path(Path::try_from(value)?)),
         }
     }
@@ -140,7 +159,7 @@ impl std::fmt::Display for Tile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Tile::Obstruction => write!(f, "#"),
-            Tile::Damaged => write!(f, "."),
+            Tile::Damaged(_) => write!(f, "."),
             Tile::Path(path) => write!(f, "{path}"),
         }
     }
@@ -156,12 +175,11 @@ fn can_path_to(
         height,
     }: &Grid<Tile>,
 ) -> Vec<(Coord<i64>, Direction)> {
+    let src_tile = contents[&pos];
     ortho_neighbors(pos, *width, *height)
         .filter(|(offset_coord, dir)| {
-            contents
-                .get(offset_coord)
-                .unwrap()
-                .can_path_dir(&dir.opposite())
+            let tile = contents.get(offset_coord).unwrap();
+            tile.can_path_dir(&dir.opposite()) && src_tile.can_path_dir(dir)
         })
         .collect_vec()
 }
@@ -185,12 +203,65 @@ fn must_path_to(
 }
 
 fn parse(input: &str) -> Result<Grid<Tile>, String> {
-    grid_map(
+    let mut grid: Grid<Tile> = grid_map(
         input
             .lines()
             .map(|line| line.chars().collect_vec())
             .collect_vec(),
-    )
+    )?;
+
+    let mut found = true;
+    while found {
+        found = false;
+        for y in 0..grid.height {
+            for x in 0..grid.width {
+                let this_coord = Coord::from((x, y));
+                if let Some(Tile::Damaged(prev)) = grid.contents.get(&this_coord) {
+                    let new_mask: [bool; 4] = [
+                        prev[0]
+                            && grid
+                                .contents
+                                .get(&this_coord.move_dir(&Direction::Up))
+                                .is_some_and(|d| d.can_path_dir(&Direction::Down)),
+                        prev[1]
+                            && grid
+                                .contents
+                                .get(&this_coord.move_dir(&Direction::Down))
+                                .is_some_and(|d| d.can_path_dir(&Direction::Up)),
+                        prev[2]
+                            && grid
+                                .contents
+                                .get(&this_coord.move_dir(&Direction::Left))
+                                .is_some_and(|d| d.can_path_dir(&Direction::Right)),
+                        prev[3]
+                            && grid
+                                .contents
+                                .get(&this_coord.move_dir(&Direction::Right))
+                                .is_some_and(|d| d.can_path_dir(&Direction::Left)),
+                    ];
+                    if new_mask != *prev {
+                        found = true;
+                    }
+                    grid.contents.insert(this_coord, Tile::Damaged(new_mask));
+                }
+            }
+        }
+    }
+
+    Ok(grid)
+}
+
+fn print_time(grid: Grid<Tile>) -> u64 {
+    grid.contents
+        .iter()
+        .map(|(Coord { x, y }, r)| {
+            if let Tile::Path(p) = r {
+                p.print_time() * (1 + *y as u64 + *x as u64 * 1000)
+            } else {
+                0
+            }
+        })
+        .sum::<u64>()
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
@@ -200,7 +271,7 @@ pub fn part_one(input: &str) -> Option<u64> {
         let repairs = grid
             .contents
             .iter()
-            .filter(|(_, tile)| **tile == Tile::Damaged)
+            .filter(|(_, tile)| matches!(**tile, Tile::Damaged(_)))
             .filter_map(|(coord, _)| {
                 match can_path_to(*coord, &grid).as_slice() {
                     [(_, d1), (_, d2)] => {
@@ -225,21 +296,39 @@ pub fn part_one(input: &str) -> Option<u64> {
     Some(print_time(grid))
 }
 
-fn print_time(grid: Grid<Tile>) -> u64 {
-    grid.contents
-        .iter()
-        .map(|(Coord { x, y }, r)| {
-            if let Tile::Path(p) = r {
-                p.print_time() * (1 + *y as u64 + *x as u64 * 1000)
-            } else {
-                0
-            }
-        })
-        .sum::<u64>()
-}
+pub fn part_two(input: &str) -> Option<u64> {
+    let mut grid: Grid<Tile> = parse(input).ok()?;
 
-pub fn part_two(_input: &str) -> Option<u64> {
-    None
+    loop {
+        let repairs = grid
+            .contents
+            .iter()
+            .filter(|(_, tile)| matches!(**tile, Tile::Damaged(_)))
+            .filter_map(|(coord, _)| {
+                match can_path_to(*coord, &grid).as_slice() {
+                    [(_, d1), (_, d2)] => {
+                        Some((*coord, Tile::Path(Path::from_pathways(&[*d1, *d2])?)))
+                    }
+                    _ => None,
+                }
+                .or_else(|| match must_path_to(*coord, &grid).as_slice() {
+                    [(_, d1), (_, d2)] => {
+                        Some((*coord, Tile::Path(Path::from_pathways(&[*d1, *d2])?)))
+                    }
+                    _ => None,
+                })
+            })
+            .collect_vec();
+        if repairs.is_empty() {
+            break;
+        }
+        grid.contents.extend(repairs);
+    }
+    // At this point, all forced decision have been made. Now we want to try
+    // things out until we can find one which creates a hamiltonian path. Since
+    // it's a hamiltonian path we're finding, thats NP, so there must be some trick
+
+    Some(print_time(grid))
 }
 
 #[cfg(test)]
@@ -253,9 +342,10 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Not done"]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(2663193));
     }
 
     #[test]

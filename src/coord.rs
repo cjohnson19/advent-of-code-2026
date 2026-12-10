@@ -19,6 +19,7 @@ impl<T> Coord<T>
 where
     T: TryFrom<i64> + TryInto<i64> + Copy,
     <T as TryInto<i64>>::Error: std::fmt::Debug,
+    <T as TryFrom<i64>>::Error: std::fmt::Debug,
 {
     pub fn manhattan_distance(&self, other: &Self) -> u64 {
         let Coord { x, y } = self;
@@ -49,6 +50,18 @@ where
             x: x_new.try_into().ok()?,
             y: y_new.try_into().ok()?,
         })
+    }
+
+    pub fn move_dir(&self, dir: &Direction) -> Self {
+        let offset = dir.offset();
+        Coord {
+            x: (TryInto::<i64>::try_into(self.x).unwrap() + offset.0)
+                .try_into()
+                .unwrap(),
+            y: (TryInto::<i64>::try_into(self.y).unwrap() + offset.1)
+                .try_into()
+                .unwrap(),
+        }
     }
 
     /// Translation needed to get from this point to `other`
@@ -149,10 +162,10 @@ impl Direction {
 }
 
 const ORTHOGONAL_DIRECTIONS: [Direction; 4] = [
-    Direction::Right,
-    Direction::Left,
-    Direction::Down,
     Direction::Up,
+    Direction::Down,
+    Direction::Left,
+    Direction::Right,
 ];
 const ALL_DIRECTIONS: [Direction; 8] = [
     Direction::DownLeft,
@@ -192,7 +205,7 @@ where
         .filter_map(move |&offset| neighbor(position, width, height, offset))
 }
 
-fn directed_neighbors<T>(
+pub fn directed_neighbors<T>(
     position: Coord<T>,
     width: T,
     height: T,
@@ -227,8 +240,8 @@ where
 /// assert_eq!(
 ///     neighbors,
 ///     vec![
-///         (Coord::from((1, 0)), Direction::Right),
 ///         (Coord::from((0, 1)), Direction::Down),
+///         (Coord::from((1, 0)), Direction::Right),
 ///     ]
 /// );
 /// ```
@@ -245,7 +258,7 @@ where
 
 pub struct Rows<I>(pub I);
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grid<T> {
     pub contents: HashMap<Coord<i64>, T>,
     pub width: i64,

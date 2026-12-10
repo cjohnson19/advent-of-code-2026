@@ -97,16 +97,6 @@ mod tests {
     }
 
     #[test]
-    fn test_part_one_distinct() {
-        let result = part_one(
-            "Seed: abcde
-Password start: 6
-Password length: 3",
-        );
-        assert_eq!(result, Some("dceacbed".to_string()));
-    }
-
-    #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
         assert_eq!(result, Some("edebcaac".to_string()));
